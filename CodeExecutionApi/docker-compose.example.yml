@@ -1,0 +1,37 @@
+# Example only — adjust image/build paths to match your actual main Spring Boot
+# backend project layout. Shows how the two services + the Docker socket fit together.
+
+services:
+  code-execution-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8085:8085"
+    volumes:
+      # Lets DockerRunner.cs run `docker run ...` against the HOST's Docker daemon
+      # from inside this container ("Docker outside of Docker"). Without this mount,
+      # the `docker` CLI installed in the image has nothing to talk to.
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-network
+
+  main-backend:
+    build:
+      context: ../main-spring-boot-backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      # This is the value your Spring Boot backend should use for the code-execution
+      # base URL when both services run in this compose network — see README
+      # "Spring Boot Integration" for the config property name to set this into.
+      CODE_EXECUTION_API_URL: http://code-execution-api:8085
+    depends_on:
+      - code-execution-api
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
